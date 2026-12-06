@@ -24,7 +24,11 @@
 
 <br/><br/>
 
-**📜 [Audit report](AUDIT.md)** &nbsp;·&nbsp; **🔌 [API](docs/API.md)** &nbsp;·&nbsp; **🏗️ [Architecture](docs/ARCHITECTURE.md)** &nbsp;·&nbsp; **🎬 [3-min demo script](docs/DEMO_SCRIPT.md)**
+**📜 [Audit report](AUDIT.md)** &nbsp;·&nbsp; **🔌 [API](docs/API.md)** &nbsp;·&nbsp; **🏗️ [Architecture](docs/ARCHITECTURE.md)**
+
+<br/>
+
+<sub>[What it does](#-what-it-does) · [How it works](#%EF%B8%8F-how-it-works) · [Safety](#-safety-first) · [Frontend UI](#%EF%B8%8F-frontend-ui) · [Quickstart](#-quickstart) · [API](#-api) · [Tests](#-evaluation-plan--30--30-)</sub>
 
 </div>
 
@@ -37,6 +41,15 @@ A small shop owner in **Bhopal** runs everything alone: supplier invoices, the e
 Big companies give executives a *chief of staff*. **Homingo gives one to everyone** — and it is built around one rule:
 
 > ### 🛡️ It may read and prepare anything. It may **do** nothing without your approval.
+
+<table>
+<tr>
+<td width="25%" align="center"><h3>5 Agents</h3><sub>Parallel LangGraph fan-out (mail, calendar, bills, refunds, licence)</sub></td>
+<td width="25%" align="center"><h3>3 Languages</h3><sub>English, Hinglish &amp; हिंदी with word-boundary routing</sub></td>
+<td width="25%" align="center"><h3>0 Auto-Actions</h3><sub>Pay, send &amp; book always stop at a 409-safe approval gate</sub></td>
+<td width="25%" align="center"><h3>81 Tests</h3><sub>30/30 eval plan + router, API, LLM guard &amp; CI checks</sub></td>
+</tr>
+</table>
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
@@ -190,6 +203,23 @@ Everything read, decided and approved is logged — with **Aadhaar/phone/account
 With a `GEMINI_API_KEY` and `"language": "hi"`, the same answers are rephrased in simple Hindi — numbers guaranteed unchanged.
 
 </details>
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🖥️ Frontend UI
+
+Built with **React 19, TypeScript, and Tailwind CSS 4** (`frontend/`). Each route is code-split with `React.lazy` and wrapped in an `ErrorBoundary`, with a command palette, dark/light theme toggle, toast notifications, and Web Speech voice input hook.
+
+| Route | Page | What you can do |
+|---|---|---|
+| `/` | **Dashboard** | Today's summary: meetings, unpaid bills, refunds, clashes, pending approvals, licence checklist |
+| `/assistant` | **Assistant** | Chat in English, Hinglish, or हिंदी (with voice input &amp; inline approval cards) |
+| `/emails` | **Email** | Inspect important mail and prepare replies through the approval gate |
+| `/calendar` | **Calendar** | View schedule, detect clashes, and prepare new bookings |
+| `/bills` | **Bills &amp; Refunds** | Track due bills, trigger bill payment approvals, and draft refund follow-ups |
+| `/approvals` | **Approvals** | Review, approve, or reject pending actions (one-click, 409-safe) |
+| `/activity` | **Activity History** | Inspect the redacted audit trail of reads, decisions, and executions |
+| `/settings` | **Settings** | Switch theme, language, and inspect runtime mode |
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
@@ -347,7 +377,7 @@ ruff check .         # lint
 ├── tests/                        # 81 pytest tests (incl. the 30-case eval plan)
 ├── frontend/                     # React 19 + TS + Tailwind 4 + Vite
 │   └── src/ services/api.ts      # Mock adapter ⇄ Backend adapter
-├── docs/  API.md  ARCHITECTURE.md  DEMO_SCRIPT.md
+├── docs/  API.md  ARCHITECTURE.md
 ├── AUDIT.md                      # what was wrong and how it was fixed
 ├── Dockerfile  render.yaml  .github/workflows/ci.yml
 └── assets/                       # animated SVGs for this README
