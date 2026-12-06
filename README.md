@@ -28,7 +28,7 @@
 
 <br/>
 
-<sub>[What it does](#-what-it-does) · [How it works](#%EF%B8%8F-how-it-works) · [Safety](#-safety-first) · [Frontend UI](#%EF%B8%8F-frontend-ui) · [Quickstart](#-quickstart) · [API](#-api) · [Tests](#-evaluation-plan--30--30-)</sub>
+<sub>[What it does](#-what-it-does) · [Snapshots](#-snapshots) · [How it works](#%EF%B8%8F-how-it-works) · [Safety](#-safety-first) · [Frontend UI](#%EF%B8%8F-frontend-ui) · [Quickstart](#-quickstart) · [API](#-api) · [Tests](#-evaluation-plan--30--30-)</sub>
 
 </div>
 
@@ -206,6 +206,37 @@ With a `GEMINI_API_KEY` and `"language": "hi"`, the same answers are rephrased i
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
+## 📸 Snapshots
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="assets/screenshots/command-centre.jpg" alt="Homingo Command Centre dashboard" width="100%"/>
+<br/>
+<sub><b>Command Centre</b> — Daily briefing with meetings today (2), due bills (₹10,539), pending refund (₹1,999), waiting approvals (1), and quick command bar.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="assets/screenshots/ai-assistant.jpg" alt="Homingo AI Assistant with multi-agent routing trace" width="100%"/>
+<br/>
+<sub><b>AI Assistant (EN / हिंदी)</b> — Multi-intent chat with live execution trace (<code>router → calendar, finance · 12ms</code>), Hindi/Hinglish prompts, and voice input.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="assets/screenshots/email-management.jpg" alt="Homingo Email Management with Chief of Staff advice" width="100%"/>
+<br/>
+<sub><b>Email Management</b> — Prioritised inbox with Chief of Staff context, invoice cross-checks, and suggested reply drafts gated behind approval.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="assets/screenshots/bills-refunds.jpg" alt="Homingo Bills and Refunds with Payment Safety On" width="100%"/>
+<br/>
+<sub><b>Bills &amp; Refunds</b> — Payment safety always <b>On</b>: prepare bill payments or draft refund follow-ups without ever moving money automatically.</sub>
+</td>
+</tr>
+</table>
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
 ## 🖥️ Frontend UI
 
 Built with **React 19, TypeScript, and Tailwind CSS 4** (`frontend/`). Each route is code-split with `React.lazy` and wrapped in an `ErrorBoundary`, with a command palette, dark/light theme toggle, toast notifications, and Web Speech voice input hook.
@@ -380,7 +411,7 @@ ruff check .         # lint
 ├── docs/  API.md  ARCHITECTURE.md
 ├── AUDIT.md                      # what was wrong and how it was fixed
 ├── Dockerfile  render.yaml  .github/workflows/ci.yml
-└── assets/                       # animated SVGs for this README
+└── assets/                       # animated SVGs & UI snapshots for this README
 ```
 
 </details>
