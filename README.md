@@ -445,7 +445,7 @@ ruff check .         # lint
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
-Made with ❤️ for every दुकानदार who deserves a chief of staff.<br/>
-<sub>No personal name is used anywhere in this project. All data is sample data.</sub>
+Built by **Team Homingo Hunters** — [homingo-personal-staff](https://github.com/shivangixTech/homingo-personal-staff)<br/>
+<sub>For every दुकानदार who deserves a chief of staff · All data is sample data.</sub>
 
 </div>
