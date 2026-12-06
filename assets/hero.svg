@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Homingo — a personal chief of staff for everyone">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f17"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0b0f17"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="50%" stop-color="#f0abfc"/>
+      <stop offset="100%" stop-color="#34d399"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0;-1 0" dur="6s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .title { font: 800 72px 'Segoe UI', Helvetica, Arial, sans-serif; letter-spacing: 2px; }
+      .sub { font: 500 22px 'Segoe UI', Helvetica, Arial, sans-serif; fill: #c7d2fe; }
+      .hi { font: 600 20px 'Nirmala UI', 'Noto Sans Devanagari', sans-serif; fill: #a5b4fc; }
+      .chip { font: 600 13px 'Consolas', monospace; fill: #e0e7ff; }
+      .node { animation: pulse 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+      .n2 { animation-delay: .4s } .n3 { animation-delay: .8s } .n4 { animation-delay: 1.2s } .n5 { animation-delay: 1.6s }
+      @keyframes pulse { 0%,100% { opacity: .45; transform: scale(.85) } 50% { opacity: 1; transform: scale(1.15) } }
+      .flow { stroke-dasharray: 6 8; animation: dash 1.6s linear infinite; }
+      @keyframes dash { to { stroke-dashoffset: -28 } }
+      .type { animation: reveal 4s steps(46) infinite; }
+      @keyframes reveal { 0% { width: 0 } 60%,100% { width: 560px } }
+      .fade { animation: fade 1.2s ease-out both; }
+      @keyframes fade { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+    </style>
+    <clipPath id="typeclip"><rect class="type" x="320" y="250" height="40" width="560"/></clipPath>
+  </defs>
+
+  <rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+  <circle cx="600" cy="150" r="260" fill="url(#glow)">
+    <animate attributeName="r" values="230;280;230" dur="5s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- agent network -->
+  <g stroke="#818cf8" stroke-width="2" fill="none" opacity="0.7">
+    <path class="flow" d="M120 90 C 220 60, 260 160, 330 140"/>
+    <path class="flow" d="M110 260 C 200 300, 260 200, 330 210"/>
+    <path class="flow" d="M1080 90 C 980 60, 940 160, 870 140"/>
+    <path class="flow" d="M1090 260 C 1000 300, 940 200, 870 210"/>
+  </g>
+  <g fill="#a5b4fc">
+    <circle class="node" cx="120" cy="90" r="9"/>
+    <circle class="node n2" cx="110" cy="260" r="9" fill="#34d399"/>
+    <circle class="node n3" cx="1080" cy="90" r="9" fill="#f0abfc"/>
+    <circle class="node n4" cx="1090" cy="260" r="9" fill="#fbbf24"/>
+    <circle class="node n5" cx="600" cy="40" r="6"/>
+  </g>
+  <g class="chip">
+    <text x="60" y="70">📧 mail</text>
+    <text x="50" y="295">📅 calendar</text>
+    <text x="1040" y="70">💸 bills</text>
+    <text x="1030" y="295">📝 licence</text>
+  </g>
+
+  <g class="fade">
+    <text class="title" x="600" y="150" text-anchor="middle" fill="url(#shine)">HOMINGO</text>
+    <text class="sub" x="600" y="195" text-anchor="middle">A personal chief of staff for everyone — starting with one shop in Bhopal</text>
+    <text class="hi" x="600" y="228" text-anchor="middle">हर दुकानदार का अपना निजी सहायक</text>
+  </g>
+
+  <g clip-path="url(#typeclip)">
+    <text class="chip" x="600" y="275" text-anchor="middle" style="font-size:16px" fill="#34d399">&gt; nothing is paid, sent or booked without your approval ✔</text>
+  </g>
+  <rect x="318" y="258" width="564" height="26" rx="6" fill="none" stroke="#34d399" stroke-opacity="0.35"/>
+</svg>

@@ -78,6 +78,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
+// oxlint-disable-next-line react/only-export-components -- hook lives next to its provider
 export const useToast = () => {
   const context = useContext(ToastContext);
   if (!context) {

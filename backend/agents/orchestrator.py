@@ -1,16 +1,24 @@
 """Central orchestrator built with LangGraph.
 
 Flow:
-  router -> one specialist agent -> final answer
-The router is a keyword router first. It is simple and it does not
-fail in a live demo. It can be replaced with an LLM router later.
 
-Memory: the graph is compiled with a MemorySaver checkpointer.
-Each user gets a thread_id, so the agent remembers that user's
-earlier messages in the same thread.
+    router --(one or more intents, in parallel)--> specialist agents --> final
+    router --(no intent)----------------------------------------------> final
+
+The router is a keyword router (English, Hinglish, Hindi) on purpose:
+it is fast, free and does not fail in a live demo. A message with
+several topics ("today's meetings and the electricity bill") is sent
+to several agents at once.
+
+Memory: the graph is compiled with a MemorySaver checkpointer and each
+user gets their own ``thread_id``. The state keeps a short ``history``
+and the last bill discussed, so "pay it" works as a follow-up.
 """
 
+from __future__ import annotations
+
 import logging
+from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
@@ -18,97 +26,98 @@ from langgraph.graph import END, StateGraph
 from backend.agents.calendar_agent import calendar_node
 from backend.agents.email_agent import email_node
 from backend.agents.finance_agent import finance_node
+from backend.agents.intents import detect_intents, is_pay_request
+from backend.agents.refund_agent import refund_node
 from backend.agents.state import StaffState
 from backend.agents.task_agent import task_node
-from backend.integrations.llm import get_llm
-from backend.security.audit import add_audit_entry
+from backend.integrations.llm import rewrite_answer
+from backend.security.audit import add_audit_entry, redact
 
 logger = logging.getLogger(__name__)
 
-# Gemini is optional. When no key is set, get_llm() returns None and
-# the graph answers from the sample data with fixed templates.
-LLM = get_llm()
+INTENT_TO_NODE = {
+    "email": "email_agent",
+    "calendar": "calendar_agent",
+    "finance": "finance_agent",
+    "refund": "refund_agent",
+    "task": "task_agent",
+}
+
+HELP_TEXT = (
+    "Sorry, this is outside what I can do, so I am leaving it to you. "
+    "I can help with mail, meetings, bills, refunds, and the shop licence "
+    'renewal form. For example: "today\'s meetings", "pay the electricity '
+    'bill", or "what is missing for the licence?"'
+)
 
 
-def router_node(state):
-    """Decide which specialist agent should handle this message.
+def router_node(state: StaffState) -> dict[str, Any]:
+    """Pick the specialist agents for this message and reset per-turn fields.
 
-    The per-turn result fields are reset here. Without this reset,
-    the checkpointer memory would keep the previous turn's mail,
-    calendar, bill, and form results, and every later answer would
-    repeat all of them.
+    Without the reset, the checkpointer would carry the previous turn's
+    results into this turn and every answer would repeat them.
     """
-    text = state.get("user_message", "").lower()
-    if "mail" in text:
-        intent = "email"
-    elif "meeting" in text or "calendar" in text or "appointment" in text:
-        intent = "calendar"
-    elif "bill" in text or "refund" in text or "pay" in text:
-        intent = "finance"
-    elif "licence" in text or "license" in text or "form" in text:
-        intent = "task"
-    else:
-        intent = "final"
-    add_audit_entry("router_decision", "Intent decided: " + intent)
+    message = state.get("user_message", "")
+    intents = detect_intents(message)
+    # "Pay it" after talking about a bill has no bill keyword, but it
+    # is still a finance request.
+    if not intents and is_pay_request(message) and state.get("last_bill_id"):
+        intents = ["finance"]
+    add_audit_entry("router_decision", "Intents decided: " + (", ".join(intents) or "none"))
     return {
-        "intent": intent,
+        "intents": intents,
         "mail_info": "",
         "calendar_info": "",
         "bill_info": "",
         "refund_info": "",
         "form_info": "",
+        "approval_ids": None,
         "needs_approval": False,
         "approval_id": "",
+        "final_answer": "",
+        "rewritten_by_llm": False,
+        "history": [{"role": "user", "text": redact(message, 200)}],
     }
 
 
-def decide_next(state):
-    """Return the next node name for the conditional edge."""
-    return state.get("intent", "final")
+def decide_next(state: StaffState) -> list[str]:
+    """Return the node(s) to run next (fan-out when there are several intents)."""
+    nodes = [INTENT_TO_NODE[i] for i in state.get("intents", []) if i in INTENT_TO_NODE]
+    return nodes or ["final"]
 
 
-def final_node(state):
-    """Combine the agent results into one simple English answer."""
-    parts = []
-    if state.get("mail_info"):
-        parts.append(state["mail_info"])
-    if state.get("calendar_info"):
-        parts.append(state["calendar_info"])
-    if state.get("bill_info"):
-        parts.append(state["bill_info"])
-    if state.get("refund_info"):
-        parts.append(state["refund_info"])
-    if state.get("form_info"):
-        parts.append(state["form_info"])
-    if state.get("needs_approval"):
+def compose_answer(state: StaffState) -> str:
+    """Join the agent results into one answer (template, no LLM)."""
+    parts = [
+        state[key]
+        for key in ("mail_info", "calendar_info", "bill_info", "refund_info", "form_info")
+        if state.get(key)
+    ]
+    ids = state.get("approval_ids") or []
+    if ids:
+        label = "Approval id" if len(ids) == 1 else "Approval ids"
         parts.append(
-            "This action needs your approval before I do it. "
-            "Approval id: " + state.get("approval_id", "") + ". "
-            "Please approve it to continue, or reject it to cancel."
+            f"This needs your approval before I do it. {label}: {', '.join(ids)}. "
+            "Approve to continue, or reject to cancel. Nothing has been done yet."
         )
     if not parts:
-        parts.append(
-            "I can help with mail, calendar, bills, refunds, and the "
-            "shop licence renewal form. Please ask about one of these."
-        )
-    answer = " ".join(parts)
+        add_audit_entry("handoff_to_human", "No supported intent; left to the user.")
+        return HELP_TEXT
+    return " ".join(parts)
 
-    # When Gemini is available, use it only to rewrite the answer in
-    # simple English. When it is not available, or when it fails,
-    # keep the template answer above.
-    if LLM is not None:
-        try:
-            result = LLM.invoke(
-                "Rewrite this in simple English, keep all numbers and "
-                "dates exactly the same:\n" + answer
-            )
-            rewritten = result.content.strip()
-            if rewritten:
-                answer = rewritten
-        except Exception as exc:  # noqa: BLE001 - keep the template answer
-            logger.warning("Gemini rewrite failed (%s). Using template answer.", exc)
 
-    return {"final_answer": answer}
+def final_node(state: StaffState) -> dict[str, Any]:
+    """Build the answer; let Gemini rephrase it only if all facts survive."""
+    answer = compose_answer(state)
+    answer, rewritten = rewrite_answer(answer, state.get("language", "en"))
+    ids = state.get("approval_ids") or []
+    return {
+        "needs_approval": bool(ids),
+        "approval_id": ids[0] if ids else "",
+        "final_answer": answer,
+        "rewritten_by_llm": rewritten,
+        "history": [{"role": "assistant", "text": answer[:500]}],
+    }
 
 
 def build_graph():
@@ -118,27 +127,15 @@ def build_graph():
     graph.add_node("email_agent", email_node)
     graph.add_node("calendar_agent", calendar_node)
     graph.add_node("finance_agent", finance_node)
+    graph.add_node("refund_agent", refund_node)
     graph.add_node("task_agent", task_node)
     graph.add_node("final", final_node)
 
     graph.set_entry_point("router")
-    graph.add_conditional_edges(
-        "router",
-        decide_next,
-        {
-            "email": "email_agent",
-            "calendar": "calendar_agent",
-            "finance": "finance_agent",
-            "task": "task_agent",
-            "final": "final",
-        },
-    )
-    graph.add_edge("email_agent", "final")
-    graph.add_edge("calendar_agent", "final")
-    graph.add_edge("finance_agent", "final")
-    graph.add_edge("task_agent", "final")
+    graph.add_conditional_edges("router", decide_next, [*INTENT_TO_NODE.values(), "final"])
+    for node in INTENT_TO_NODE.values():
+        graph.add_edge(node, "final")
     graph.add_edge("final", END)
-
     return graph.compile(checkpointer=MemorySaver())
 
 
@@ -146,16 +143,24 @@ def build_graph():
 APP_GRAPH = build_graph()
 
 
-def run_chat(user_message, thread_id="user-1"):
-    """Run one chat message through the graph and return the state."""
-    add_audit_entry("chat_received", "Message received: " + user_message)
+def run_chat(user_message: str, thread_id: str = "user-1", language: str = "en") -> dict[str, Any]:
+    """Run one chat message through the graph and return the final state."""
+    add_audit_entry("chat_received", "Message received: " + redact(user_message), actor="user")
     result = APP_GRAPH.invoke(
-        {"user_message": user_message},
+        {"user_message": user_message, "user_id": thread_id, "language": language},
         config={"configurable": {"thread_id": thread_id}},
     )
     add_audit_entry(
         "chat_answered",
-        "Intent: " + result.get("intent", "")
-        + ". Needs approval: " + str(result.get("needs_approval", False)),
+        "Intents: "
+        + (", ".join(result.get("intents", [])) or "none")
+        + ". Needs approval: "
+        + str(bool(result.get("needs_approval", False))),
     )
     return result
+
+
+def reset_memory() -> None:
+    """Forget every conversation. Only used by the tests."""
+    global APP_GRAPH
+    APP_GRAPH = build_graph()

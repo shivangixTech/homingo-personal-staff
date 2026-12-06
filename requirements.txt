@@ -1,7 +1,10 @@
-fastapi
-uvicorn[standard]
-langgraph
-langchain-core
-langchain-google-genai
-python-dotenv
-python-multipart
+# Runtime dependencies. Versions are the ones tested in CI; minor
+# upgrades are allowed, major upgrades must be tested first.
+fastapi>=0.165,<1.0
+uvicorn[standard]>=0.54,<1.0
+pydantic>=2.13,<3
+langgraph>=1.2,<2
+langchain-core>=1.9,<2
+langchain-google-genai>=4.5,<5
+python-dotenv>=1.2,<2
+python-multipart>=0.0.32

@@ -1,15 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Send,
   Sparkles,
   Search,
   Check,
   Edit3,
-  Mail,
-  Clock,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { EmailItem, EmailCategory } from '../types';
@@ -29,25 +25,30 @@ export const EmailPage: React.FC = () => {
   const [isEditingDraft, setIsEditingDraft] = useState(false);
   const [draftContent, setDraftContent] = useState('');
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    loadEmails();
-  }, [selectedCategory]);
-
-  const loadEmails = async () => {
+  const loadEmails = useCallback(async () => {
     try {
       const data = await apiService.getEmails(selectedCategory);
       setEmails(data);
-      if (data.length > 0 && !activeEmail) {
-        setActiveEmail(data[0]);
-        setDraftContent(data[0].suggestedReply || '');
-      }
+      setActiveEmail((current) => {
+        const next = (current && data.find((e) => e.id === current.id)) || data[0] || null;
+        if (next && next.id !== current?.id) setDraftContent(next.suggestedReply || '');
+        return next;
+      });
     } catch (err) {
       console.error('Failed to load emails', err);
+      toast({ title: 'Could not load mail', type: 'critical' });
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory, toast]);
+
+  useEffect(() => {
+    // Load after the effect returns (async), so no setState runs during the effect itself.
+    void Promise.resolve().then(loadEmails);
+  }, [loadEmails]);
 
   const handleSelectEmail = (email: EmailItem) => {
     setActiveEmail(email);
@@ -55,30 +56,37 @@ export const EmailPage: React.FC = () => {
     setIsEditingDraft(false);
   };
 
-  const handleSendReply = async () => {
-    if (!activeEmail) return;
+  // Sending never happens here: the reply is queued as a pending approval.
+  const handleRequestReply = async () => {
+    if (!activeEmail || !draftContent.trim()) return;
+    setIsSubmitting(true);
     try {
-      const updated = await apiService.sendEmailReply(activeEmail.id, draftContent);
-      setEmails((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
-      setActiveEmail(updated);
+      const approval = await apiService.requestEmailReply(activeEmail.id, draftContent.trim());
       setIsEditingDraft(false);
+      await loadEmails();
       toast({
-        title: 'Response Dispatched via Gmail',
-        description: `Delivered to ${updated.senderName} (${updated.senderEmail}).`,
-        type: 'success',
+        title: `Reply queued for approval — ${approval.id}`,
+        description: `Nothing is sent to ${activeEmail.senderName} until you approve it.`,
+        type: 'info',
       });
+      navigate('/approvals');
     } catch (err) {
-      console.error('Failed to dispatch reply', err);
-      toast({ title: 'Failed to send email', type: 'critical' });
+      console.error('Failed to queue reply', err);
+      toast({
+        title: 'Could not queue reply',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'critical',
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const tabs = [
-    { id: 'all' as EmailCategory, label: 'All Personal Inbox', count: emails.length },
-    { id: 'urgent' as EmailCategory, label: 'Doctor & Urgent Action' },
-    { id: 'financial' as EmailCategory, label: 'Bills & Utilities' },
-    { id: 'team' as EmailCategory, label: 'Apartment & Living' },
-    { id: 'newsletter' as EmailCategory, label: 'Subscriptions' },
+    { id: 'all' as EmailCategory, label: 'All mail' },
+    { id: 'urgent' as EmailCategory, label: 'Urgent & Notices' },
+    { id: 'financial' as EmailCategory, label: 'Bills & Money' },
+    { id: 'team' as EmailCategory, label: 'Customers' },
   ];
 
   const filteredEmails = emails.filter((e) => {
@@ -89,13 +97,17 @@ export const EmailPage: React.FC = () => {
     return matchesSearch;
   });
 
+  if (loading) {
+    return <div className="py-16 text-center text-xs text-slate-400">Loading mail…</div>;
+  }
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Personal Email Triage & Drafts
+            Mail
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Homingo screens incoming emails, generates personalized draft replies, and asks for your 1-click confirmation before sending.
@@ -167,6 +179,11 @@ export const EmailPage: React.FC = () => {
                     {email.replyStatus === 'drafted' && (
                       <Badge variant="indigo" size="sm">
                         Draft Ready
+                      </Badge>
+                    )}
+                    {email.replyStatus === 'pending_approval' && (
+                      <Badge variant="warning" size="sm">
+                        Awaiting approval
                       </Badge>
                     )}
                     {email.replyStatus === 'sent' && (
@@ -262,23 +279,26 @@ export const EmailPage: React.FC = () => {
                 </div>
 
                 {/* Suggested Reply Area */}
-                {activeEmail.suggestedReply && (
+                {(
                   <div className="space-y-2 pt-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                         <Edit3 className="w-3.5 h-3.5 text-indigo-500" />
-                        AI Drafted Response
+                        {activeEmail.suggestedReply ? 'Suggested reply' : 'Your reply'}
                       </span>
                       {activeEmail.replyStatus === 'sent' && (
                         <Badge variant="success" size="sm">
-                          Dispatched via Gmail
+                          Sent (simulated)
                         </Badge>
                       )}
                     </div>
 
                     <div className="relative rounded-2xl border p-4 transition-all bg-white border-indigo-200 shadow-xs dark:bg-slate-950/70 dark:border-indigo-500/30">
-                      {isEditingDraft ? (
+                      {isEditingDraft || !draftContent ? (
                         <textarea
+                          aria-label="Reply text"
+                          placeholder="Write a reply…"
+                          maxLength={2000}
                           value={draftContent}
                           onChange={(e) => setDraftContent(e.target.value)}
                           rows={4}
@@ -306,19 +326,25 @@ export const EmailPage: React.FC = () => {
                 </Button>
 
                 <div className="flex items-center gap-2">
-                  {activeEmail.replyStatus !== 'sent' ? (
+                  {activeEmail.replyStatus === 'sent' ? (
+                    <Button variant="secondary" size="sm" disabled>
+                      <Check className="w-3.5 h-3.5 mr-1 text-emerald-500" />
+                      Reply sent
+                    </Button>
+                  ) : activeEmail.replyStatus === 'pending_approval' ? (
+                    <Button variant="secondary" size="sm" onClick={() => navigate('/approvals')}>
+                      Awaiting approval — review
+                    </Button>
+                  ) : (
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={handleSendReply}
+                      onClick={handleRequestReply}
+                      isLoading={isSubmitting}
+                      disabled={!draftContent.trim()}
                       leftIcon={<Send className="w-3.5 h-3.5" />}
                     >
-                      Approve & Send Draft
-                    </Button>
-                  ) : (
-                    <Button variant="secondary" size="sm" disabled>
-                      <Check className="w-3.5 h-3.5 mr-1 text-emerald-500" />
-                      Response Dispatched
+                      Queue reply for approval
                     </Button>
                   )}
                 </div>

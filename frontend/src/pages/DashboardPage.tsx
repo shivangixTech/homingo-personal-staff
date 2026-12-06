@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Sparkles,
   Calendar,
@@ -8,32 +8,27 @@ import {
   ArrowUpRight,
   ShieldAlert,
   Zap,
-  Mail,
-  Receipt,
   Mic,
   MicOff,
   Send,
-  AlertTriangle,
-  ArrowRight,
   CheckSquare,
   Square,
   DollarSign,
   AlertCircle,
-  HelpCircle,
-  Terminal,
   Activity,
   Bot,
-  ExternalLink,
   ChevronRight,
   Check,
   X,
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { DashboardSummary, CalendarEvent, ApprovalItem, BillItem, RefundItem, ActivityLogItem } from '../types';
-import { MetricCard, Card } from '../components/common/Card';
+import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { formatCurrency, formatDate } from '../utils/formatters';
+import { formatCurrency, formatDate, formatTime } from '../utils/formatters';
+import { DEMO_TODAY } from '../data/mockData';
+import { useVoiceInput } from '../hooks/useVoiceInput';
 import { useUser } from '../context/UserContext';
 import { useToast } from '../context/ToastContext';
 
@@ -47,10 +42,77 @@ interface PriorityItem {
   actionUrl: string;
 }
 
+const DAY_MS = 86_400_000;
+
+/** Turn live data into a short, ordered to-do list for today. */
+function buildPriorities(
+  approvals: ApprovalItem[],
+  bills: BillItem[],
+  events: CalendarEvent[],
+  refunds: RefundItem[]
+): PriorityItem[] {
+  const items: PriorityItem[] = approvals.map((a) => ({
+    id: `prio_${a.id}`,
+    title: `Review: ${a.title}`,
+    priority: 'high',
+    deadline: a.details.scheduledTime || 'Waiting for you',
+    completed: false,
+    actionLabel: 'Review',
+    actionUrl: '/approvals',
+  }));
+  const pendingVendors = new Set(approvals.map((a) => a.details.vendor));
+  bills
+    .filter((b) => b.status !== 'paid' && !pendingVendors.has(b.merchant))
+    .filter((b) => Date.parse(`${b.dueDate}T00:00:00Z`) - Date.parse(`${DEMO_TODAY}T00:00:00Z`) <= 7 * DAY_MS)
+    .forEach((b) =>
+      items.push({
+        id: `prio_${b.id}`,
+        title: `${b.merchant} ${formatCurrency(b.amount, b.currency)}`,
+        priority: 'medium',
+        deadline: `Due ${formatDate(b.dueDate)}`,
+        completed: false,
+        actionLabel: 'Prepare payment',
+        actionUrl: '/bills',
+      })
+    );
+  events
+    .filter((e) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(e.startTime)) === DEMO_TODAY)
+    .forEach((e) =>
+      items.push({
+        id: `prio_${e.id}`,
+        title: e.title,
+        priority: 'medium',
+        deadline: `Today, ${formatTime(e.startTime)}`,
+        completed: false,
+        actionLabel: 'View',
+        actionUrl: '/calendar',
+      })
+    );
+  refunds
+    .filter((r) => r.status !== 'refunded')
+    .forEach((r) =>
+      items.push({
+        id: `prio_${r.id}`,
+        title: `Follow up refund ${formatCurrency(r.claimAmount, r.currency)} (${r.trackingId})`,
+        priority: 'low',
+        deadline: r.negotiationStep,
+        completed: false,
+        actionLabel: 'Draft follow-up',
+        actionUrl: '/bills',
+      })
+    );
+  return items;
+}
+
+const ALERT_STYLE = {
+  critical: { border: 'border-rose-200/80 dark:border-rose-500/30', icon: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400' },
+  warning: { border: 'border-amber-200/80 dark:border-amber-500/30', icon: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400' },
+  info: { border: 'border-indigo-200/80 dark:border-indigo-500/30', icon: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400' },
+} as const;
+
 export const DashboardPage: React.FC = () => {
   const { profile, salutation, currentTimeFormatted, currentDateFormatted, detectedTimezone } = useUser();
   const { toast } = useToast();
-  const navigate = useNavigate();
 
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
@@ -63,49 +125,12 @@ export const DashboardPage: React.FC = () => {
   // AI Command Centre Interactive State
   const [commandInput, setCommandInput] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [activeChatReply, setActiveChatReply] = useState<string | null>(null);
   const [executedTool, setExecutedTool] = useState<string | null>(null);
 
-  // Section C: Today's Priorities
-  const [priorities, setPriorities] = useState<PriorityItem[]>([
-    {
-      id: 'prio_coned',
-      title: 'Authorize ConEdison Electricity Bill ($135.20)',
-      priority: 'high',
-      deadline: 'Tomorrow, 5:00 PM',
-      completed: false,
-      actionLabel: '1-Click Pay',
-      actionUrl: '/approvals',
-    },
-    {
-      id: 'prio_clinic',
-      title: 'Reply to Dr. Julian Aris Clinic (Lab Results)',
-      priority: 'high',
-      deadline: 'Today, 6:00 PM',
-      completed: false,
-      actionLabel: 'Send Draft',
-      actionUrl: '/emails',
-    },
-    {
-      id: 'prio_dental',
-      title: 'Annual Dental Cleaning at Metro Dental',
-      priority: 'medium',
-      deadline: 'Today, 4:00 PM',
-      completed: false,
-      actionLabel: 'View Transit',
-      actionUrl: '/calendar',
-    },
-    {
-      id: 'prio_delta',
-      title: 'Check Stalled Delta Refund Escalation ($240.00)',
-      priority: 'medium',
-      deadline: 'Pending 7 days',
-      completed: true,
-      actionLabel: 'Track Status',
-      actionUrl: '/bills',
-    },
-  ]);
+  // Section C: Today's priorities — derived from the data after loading.
+  const [priorities, setPriorities] = useState<PriorityItem[]>([]);
+
 
   useEffect(() => {
     async function loadAllDashboardData() {
@@ -125,6 +150,7 @@ export const DashboardPage: React.FC = () => {
         setBills(billsData);
         setRefunds(refundsData);
         setRecentActivities(activityData.slice(0, 4));
+        setPriorities(buildPriorities(approvalsData, billsData, calData, refundsData));
       } catch (err) {
         console.error('Error loading dashboard data', err);
       } finally {
@@ -143,7 +169,7 @@ export const DashboardPage: React.FC = () => {
     setExecutedTool(null);
 
     try {
-      const response = await apiService.sendMessage('th_dashboard_quick', text);
+      const response = await apiService.sendMessage('th_dashboard_quick', text, profile.preferredLanguage);
       setActiveChatReply(response.content);
       if (response.toolsExecuted && response.toolsExecuted.length > 0) {
         setExecutedTool(response.toolsExecuted[0].toolName);
@@ -162,23 +188,15 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  const toggleVoiceInput = () => {
-    if (!isVoiceActive) {
-      setIsVoiceActive(true);
-      toast({
-        title: 'Voice input activated',
-        description: 'Listening for your instructions...',
-        type: 'info',
-      });
-      // Simulate speech-to-text input after 1.5 seconds
-      setTimeout(() => {
-        setCommandInput('Check my important emails and upcoming bills.');
-        setIsVoiceActive(false);
-      }, 2000);
-    } else {
-      setIsVoiceActive(false);
-    }
-  };
+  const voice = useVoiceInput(
+    (text) => {
+      setCommandInput(text);
+      toast({ title: 'Voice input (demo stub)', description: 'Speech-to-text returns sample text for now.', type: 'info' });
+    },
+    (message) => toast({ title: 'Voice input failed', description: message, type: 'critical' })
+  );
+  const isVoiceActive = voice.listening;
+  const toggleVoiceInput = voice.toggle;
 
   const handleTogglePriority = (id: string) => {
     setPriorities((prev) =>
@@ -197,17 +215,28 @@ export const DashboardPage: React.FC = () => {
     );
   };
 
+  const refreshAfterDecision = () => {
+    Promise.all([apiService.getDashboardSummary(), apiService.getBills(), apiService.getActivityLogs()])
+      .then(([dash, billList, logs]) => {
+        setDashboard(dash);
+        setBills(billList);
+        setRecentActivities(logs.slice(0, 4));
+      })
+      .catch(() => undefined);
+  };
+
   const handleQuickApprove = async (approvalId: string) => {
     try {
       await apiService.decideApproval(approvalId, 'approved', 'Authorized via Personal Command Centre');
       setPendingApprovals((prev) => prev.filter((a) => a.id !== approvalId));
+      refreshAfterDecision();
       toast({
-        title: 'Action Approved & Scheduled',
-        description: 'Homingo committed transaction to verified ledger.',
+        title: 'Approved',
+        description: 'Carried out (simulated). See the activity log for details.',
         type: 'success',
       });
     } catch (err) {
-      toast({ title: 'Failed to approve', type: 'critical' });
+      toast({ title: 'Failed to approve', description: err instanceof Error ? err.message : undefined, type: 'critical' });
     }
   };
 
@@ -215,13 +244,14 @@ export const DashboardPage: React.FC = () => {
     try {
       await apiService.decideApproval(approvalId, 'rejected', 'Declined via Personal Command Centre');
       setPendingApprovals((prev) => prev.filter((a) => a.id !== approvalId));
+      refreshAfterDecision();
       toast({
-        title: 'Action Declined',
-        description: 'No payment or message was dispatched.',
+        title: 'Rejected',
+        description: 'Nothing was paid, sent or booked.',
         type: 'warning',
       });
     } catch (err) {
-      toast({ title: 'Failed to decline', type: 'critical' });
+      toast({ title: 'Failed to reject', description: err instanceof Error ? err.message : undefined, type: 'critical' });
     }
   };
 
@@ -320,7 +350,7 @@ export const DashboardPage: React.FC = () => {
               type="text"
               value={commandInput}
               onChange={(e) => setCommandInput(e.target.value)}
-              placeholder="Tell Homingo what to do (e.g., 'Pay ConEd', 'Check flight refund', 'Organise tomorrow')..."
+              placeholder="Ask Homingo (e.g. 'today's meetings', 'pay the electricity bill', 'बिजली का बिल')..."
               className="w-full rounded-2xl bg-slate-50 border border-slate-300/80 px-4 py-3.5 pr-24 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
               disabled={isProcessing}
             />
@@ -431,106 +461,42 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Smart Personal Insights
+              Needs attention
             </h3>
           </div>
           <Badge variant="indigo" size="sm">
-            Autonomous Detection
+            From your data
           </Badge>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* Insight 1: Electricity bill */}
-          <div className="p-4 rounded-2xl border transition-all hover:shadow-md bg-white border-amber-200/80 dark:bg-slate-900/70 dark:border-amber-500/30">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400 mt-0.5">
-                <AlertCircle className="w-4 h-4" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Electricity Bill Due Tomorrow
-                </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  ConEdison $135.20 due Nov 25. Auto-pay off.
-                </p>
-                <Link
-                  to="/approvals"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-1"
-                >
-                  Pay with 1 click →
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Insight 2: Refund pending for 7 days */}
-          <div className="p-4 rounded-2xl border transition-all hover:shadow-md bg-white border-indigo-200/80 dark:bg-slate-900/70 dark:border-indigo-500/30">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400 mt-0.5">
-                <Receipt className="w-4 h-4" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Refund Pending for 7 Days
-                </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Delta delay claim ($240.00). Follow-up ready.
-                </p>
-                <Link
-                  to="/bills"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-1"
-                >
-                  View dispute →
-                </Link>
+          {dashboard.urgentAlerts.length === 0 && (
+            <p className="text-xs text-slate-400 col-span-full">Nothing needs attention right now.</p>
+          )}
+          {dashboard.urgentAlerts.map((alert) => (
+            <div
+              key={alert.id}
+              className={`p-4 rounded-2xl border transition-all hover:shadow-md bg-white dark:bg-slate-900/70 ${ALERT_STYLE[alert.level].border}`}
+            >
+              <div className="flex items-start gap-3">
+                <div className={`p-2 rounded-xl mt-0.5 ${ALERT_STYLE[alert.level].icon}`}>
+                  <AlertCircle className="w-4 h-4" />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">{alert.title}</h4>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">{alert.description}</p>
+                  {alert.actionUrl && (
+                    <Link
+                      to={alert.actionUrl}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-1"
+                    >
+                      {alert.actionLabel ?? 'Open'} →
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-
-          {/* Insight 3: Important email awaiting response */}
-          <div className="p-4 rounded-2xl border transition-all hover:shadow-md bg-white border-slate-200 dark:bg-slate-900/70 dark:border-slate-800">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 mt-0.5">
-                <Mail className="w-4 h-4" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Doctor Lab Results Email
-                </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Dr. Julian Aris awaiting telemedicine slot.
-                </p>
-                <Link
-                  to="/emails"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-1"
-                >
-                  Send draft reply →
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Insight 4: Upcoming doctor appointment */}
-          <div className="p-4 rounded-2xl border transition-all hover:shadow-md bg-white border-slate-200 dark:bg-slate-900/70 dark:border-slate-800">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400 mt-0.5">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Dental Check-up at 4 PM
-                </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Metro Dental Clinic. 25-min buffer added.
-                </p>
-                <Link
-                  to="/calendar"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-1"
-                >
-                  View timeline →
-                </Link>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -729,7 +695,10 @@ export const DashboardPage: React.FC = () => {
                   <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-200 border border-slate-200 dark:border-slate-800 w-24 shrink-0 text-center">
                     <Clock className="w-3.5 h-3.5 text-indigo-500 mb-0.5" />
                     <span className="text-xs font-mono font-bold leading-tight">
-                      {evt.timeFormatted.split('–')[0]?.trim()}
+                      {formatTime(evt.startTime)}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-mono">
+                      {formatDate(evt.startTime).replace(/,? \d{4}$/, '')}
                     </span>
                   </div>
 
@@ -767,7 +736,7 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-emerald-500" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                Financial Overview (Household & Refunds)
+                Bills & Refunds
               </h3>
             </div>
             <Link

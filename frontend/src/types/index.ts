@@ -4,6 +4,23 @@
 export type UrgencyLevel = 'low' | 'medium' | 'high' | 'critical';
 export type ActionStatus = 'pending' | 'approved' | 'rejected' | 'completed' | 'failed' | 'in_progress';
 
+// 0. Connection
+export interface BackendStatus {
+  mode: 'mock' | 'backend';
+  reachable: boolean;
+  llm: 'gemini' | 'sample-data' | 'none';
+  version?: string;
+}
+
+/** Input for a new calendar event. It is queued for approval, not booked. */
+export interface NewEventInput {
+  title: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM (24h)
+  durationMinutes: number;
+  notes?: string;
+}
+
 // 1. User & Auth
 export interface UserProfile {
   id: string;
@@ -15,6 +32,8 @@ export interface UserProfile {
   timezone: string;
   executiveTone: 'concise' | 'formal' | 'detailed' | 'conversational';
   vipContacts: string[];
+  /** Language for assistant replies. Hindi needs the backend with a Gemini key. */
+  preferredLanguage?: 'en' | 'hi';
 }
 
 // 2. Dashboard
@@ -84,7 +103,7 @@ export interface SuggestedPrompt {
 // 4. Email Management
 export type EmailCategory = 'all' | 'investor' | 'urgent' | 'financial' | 'team' | 'newsletter';
 export type EmailPriority = 'high' | 'medium' | 'low';
-export type EmailReplyStatus = 'none' | 'drafted' | 'approved' | 'sent';
+export type EmailReplyStatus = 'none' | 'drafted' | 'pending_approval' | 'approved' | 'sent';
 
 export interface EmailItem {
   id: string;

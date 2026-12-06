@@ -8,13 +8,10 @@ import {
   Calendar,
   Receipt,
   CheckCircle2,
-  Activity,
-  Settings,
   Sun,
   Moon,
   ArrowRight,
   X,
-  Zap,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
@@ -54,13 +51,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const quickActions = [
     {
       id: 'ai-emails',
-      label: 'Check my important emails',
+      label: 'Show my important mails',
       category: 'AI Assistant',
       icon: <Mail className="w-4 h-4 text-indigo-500" />,
       action: () => {
         onClose();
         if (onSelectPrompt) {
-          onSelectPrompt('Check my important emails');
+          onSelectPrompt('Show my important mails');
         } else {
           navigate('/assistant');
         }
@@ -68,13 +65,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'ai-refunds',
-      label: 'Find my pending refunds',
+      label: 'Where is my refund?',
       category: 'AI Assistant',
       icon: <Receipt className="w-4 h-4 text-emerald-500" />,
       action: () => {
         onClose();
         if (onSelectPrompt) {
-          onSelectPrompt('Find my pending refunds');
+          onSelectPrompt('Where is my refund?');
         } else {
           navigate('/assistant');
         }
@@ -82,13 +79,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'ai-schedule',
-      label: 'Organise my schedule for tomorrow',
+      label: "Tomorrow's meetings",
       category: 'AI Assistant',
       icon: <Calendar className="w-4 h-4 text-amber-500" />,
       action: () => {
         onClose();
         if (onSelectPrompt) {
-          onSelectPrompt('Organise my schedule for tomorrow');
+          onSelectPrompt("What are tomorrow's meetings?");
         } else {
           navigate('/assistant');
         }
@@ -96,13 +93,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'ai-bills',
-      label: 'Remind me about upcoming bills',
+      label: 'Which bills are due?',
       category: 'AI Assistant',
       icon: <Receipt className="w-4 h-4 text-rose-500" />,
       action: () => {
         onClose();
         if (onSelectPrompt) {
-          onSelectPrompt('Remind me about upcoming bills');
+          onSelectPrompt('Which bills are due?');
         } else {
           navigate('/assistant');
         }
@@ -120,7 +117,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-approvals',
-      label: 'View Pending Approvals (2 actions)',
+      label: 'View pending approvals',
       category: 'Navigation',
       icon: <CheckCircle2 className="w-4 h-4 text-amber-500" />,
       action: () => {
@@ -172,7 +169,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command or ask Homingo anything (e.g. 'Pay ConEd', 'Delta refund')..."
+            placeholder="Type a command or ask Homingo (e.g. 'pay the electricity bill', 'refund status', 'आज की मीटिंग')..."
             className="w-full py-4 text-sm bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           <button

@@ -1,16 +1,5 @@
-import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Sparkles,
-  Check,
-  X,
-  ShieldAlert,
-  AlertCircle,
-  FileText,
-  DollarSign,
-  Mail,
-  Calendar,
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Sparkles, Check, X } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { ApprovalItem } from '../types';
 import { Card } from '../components/common/Card';
@@ -32,30 +21,36 @@ export const ApprovalsPage: React.FC = () => {
   const [decisionComment, setDecisionComment] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadApprovals();
-  }, [filter]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [isDeciding, setIsDeciding] = useState(false);
 
-  const loadApprovals = async () => {
+  const loadApprovals = useCallback(async () => {
     try {
-      const data = await apiService.getApprovals(filter);
+      const [data, pending] = await Promise.all([
+        apiService.getApprovals(filter),
+        apiService.getApprovals('pending'),
+      ]);
       setApprovals(data);
+      setPendingCount(pending.length);
     } catch (err) {
       console.error('Failed to load approvals', err);
+      toast({ title: 'Could not load approvals', type: 'critical' });
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter, toast]);
+
+  useEffect(() => {
+    // Load after the effect returns (async), so no setState runs during the effect itself.
+    void Promise.resolve().then(loadApprovals);
+  }, [loadApprovals]);
 
   const handleCommitDecision = async () => {
-    if (!decisionModal) return;
+    if (!decisionModal || isDeciding) return;
+    setIsDeciding(true);
     try {
-      const updated = await apiService.decideApproval(
-        decisionModal.item.id,
-        decisionModal.action,
-        decisionComment
-      );
-      setApprovals((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      await apiService.decideApproval(decisionModal.item.id, decisionModal.action, decisionComment);
+      await loadApprovals();
       setDecisionModal(null);
       setDecisionComment('');
       toast({
@@ -65,7 +60,15 @@ export const ApprovalsPage: React.FC = () => {
       });
     } catch (err) {
       console.error('Failed to commit decision', err);
-      toast({ title: 'Failed to record decision', type: 'critical' });
+      toast({
+        title: 'Failed to record decision',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'critical',
+      });
+      setDecisionModal(null);
+      await loadApprovals();
+    } finally {
+      setIsDeciding(false);
     }
   };
 
@@ -74,11 +77,15 @@ export const ApprovalsPage: React.FC = () => {
     {
       id: 'pending' as const,
       label: 'Pending Decisions',
-      count: approvals.filter((a) => a.status === 'pending').length,
+      count: pendingCount,
     },
     { id: 'approved' as const, label: 'Authorized' },
     { id: 'rejected' as const, label: 'Declined' },
   ];
+
+  if (loading) {
+    return <div className="py-16 text-center text-xs text-slate-400">Loading approvals…</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -86,16 +93,16 @@ export const ApprovalsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Pending Approvals Queue
+            Approvals
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Human-in-the-loop safety protocol. Homingo drafts responses and flags utility debits, but never commits without your authorization.
+            Homingo prepares payments, replies and bookings. Nothing happens until you approve it here.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Badge variant="warning" size="md" dot>
-            {approvals.filter((a) => a.status === 'pending').length} Actions Awaiting Review
+            {pendingCount} waiting for review
           </Badge>
         </div>
       </div>
@@ -190,7 +197,7 @@ export const ApprovalsPage: React.FC = () => {
                   )}
                   {item.details.scheduledTime && (
                     <div className="p-2.5 rounded-xl border bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-300">
-                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Payment Deadline:</span>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">When:</span>
                       <span className="text-slate-900 dark:text-white font-medium">{item.details.scheduledTime}</span>
                     </div>
                   )}
@@ -252,14 +259,20 @@ export const ApprovalsPage: React.FC = () => {
               ? 'Authorize Action'
               : 'Decline Action'
           }
-          description={`Are you sure you want to mark "${decisionModal.item.title}" as ${decisionModal.action}?`}
+          description={
+            decisionModal.action === 'approved'
+              ? `Approve "${decisionModal.item.title}"? It will be carried out now (simulated — no real money or mail moves in this demo).`
+              : `Reject "${decisionModal.item.title}"? Nothing will be done.`
+          }
         >
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Optional Note / Instructions
+              <label htmlFor="decision-note" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Optional note
               </label>
               <textarea
+                id="decision-note"
+                maxLength={500}
                 rows={3}
                 value={decisionComment}
                 onChange={(e) => setDecisionComment(e.target.value)}
@@ -280,6 +293,7 @@ export const ApprovalsPage: React.FC = () => {
                 variant={decisionModal.action === 'approved' ? 'primary' : 'danger'}
                 size="sm"
                 onClick={handleCommitDecision}
+                isLoading={isDeciding}
               >
                 Confirm {decisionModal.action === 'approved' ? 'Authorization' : 'Decline'}
               </Button>

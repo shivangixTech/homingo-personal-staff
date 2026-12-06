@@ -10,11 +10,8 @@ import {
   CreditCard,
   BookOpen,
   Code2,
-  FileCode,
   Sun,
   Moon,
-  Globe,
-  Lock,
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { UserProfile, ConnectedAccount, AutonomousPermissions } from '../types';
@@ -22,7 +19,7 @@ import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Tabs } from '../components/common/Tabs';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, initials } from '../utils/formatters';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -148,7 +145,7 @@ export const SettingsPage: React.FC = () => {
             Personal Settings & Preferences
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Personalize your assistant's tone, adjust autonomous spending limits, and manage connected household accounts.
+            Personalize your assistant's tone, adjust autonomous spending limits, and manage connected accounts.
           </p>
         </div>
 
@@ -167,11 +164,20 @@ export const SettingsPage: React.FC = () => {
         <form onSubmit={handleSaveProfile} className="space-y-5 max-w-3xl">
           <Card className="p-6 space-y-5">
             <div className="flex items-center gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <img
-                src={formData.avatarUrl}
-                alt={formData.name}
-                className="w-16 h-16 rounded-full object-cover ring-2 ring-indigo-500/40"
-              />
+              {formData.avatarUrl ? (
+                <img
+                  src={formData.avatarUrl}
+                  alt={formData.name}
+                  className="w-16 h-16 rounded-full object-cover ring-2 ring-indigo-500/40"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex w-16 h-16 items-center justify-center rounded-full bg-indigo-100 text-lg font-bold text-indigo-700 ring-2 ring-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-300"
+                >
+                  {initials(formData.name)}
+                </span>
+              )}
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {formData.name}
@@ -338,10 +344,10 @@ export const SettingsPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Auto-Approve Recurring Expenses Under:
+                    Auto-approve payments under
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Any charge exceeding this limit will trigger an approval card.
+                    Note: in this version the backend always asks for approval for every payment, whatever this value is.
                   </span>
                 </div>
                 <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400 font-mono">
@@ -351,8 +357,9 @@ export const SettingsPage: React.FC = () => {
               <input
                 type="range"
                 min="0"
-                max="500"
-                step="25"
+                max="5000"
+                step="250"
+                aria-label="Auto-approve limit in rupees"
                 value={permissions.autoApproveExpensesUnder}
                 onChange={(e) =>
                   handleUpdatePermission('autoApproveExpensesUnder', Number(e.target.value))
@@ -360,9 +367,9 @@ export const SettingsPage: React.FC = () => {
                 className="w-full accent-indigo-600 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-                <span>$0 (Always require 1-click approval)</span>
-                <span>$250</span>
-                <span>$500</span>
+                <span>₹0 (always ask)</span>
+                <span>₹2,500</span>
+                <span>₹5,000</span>
               </div>
             </div>
 
@@ -371,7 +378,7 @@ export const SettingsPage: React.FC = () => {
               <div className="flex items-center justify-between p-3.5 rounded-2xl border bg-slate-50 border-slate-200 dark:bg-slate-950 dark:border-slate-800">
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Require Confirmation for Doctor & Personal Emails
+                    Require approval before any mail is sent
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     Drafts are prepared automatically, but never dispatched without your sign-off.

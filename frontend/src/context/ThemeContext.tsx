@@ -15,7 +15,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<Theme>(() => {
     // Check localStorage first
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('homingo_theme');
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem('homingo_theme');
+      } catch {
+        // storage blocked
+      }
       if (saved === 'dark' || saved === 'light') return saved;
       // Default to system preference or dark
       if (window.matchMedia('(prefers-color-scheme: light)').matches) {
@@ -34,14 +39,23 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.classList.remove('dark');
       root.classList.add('light');
     }
-    localStorage.setItem('homingo_theme', theme);
+    try {
+      localStorage.setItem('homingo_theme', theme);
+    } catch {
+      // storage blocked
+    }
   }, [theme]);
 
   // Listen for system theme changes if user hasn't explicitly set one yet
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e: MediaQueryListEvent) => {
-      const saved = localStorage.getItem('homingo_theme');
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem('homingo_theme');
+      } catch {
+        // storage blocked
+      }
       if (!saved) {
         setThemeState(e.matches ? 'dark' : 'light');
       }
@@ -65,6 +79,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
+// oxlint-disable-next-line react/only-export-components -- hook lives next to its provider
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {

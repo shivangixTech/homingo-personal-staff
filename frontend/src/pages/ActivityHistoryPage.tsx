@@ -7,8 +7,6 @@ import {
   Search,
   Bot,
   User,
-  ShieldCheck,
-  Activity,
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { ActivityLogItem } from '../types';
@@ -60,6 +58,10 @@ export const ActivityHistoryPage: React.FC = () => {
     return matchesStatus && matchesSearch;
   });
 
+  if (loading) {
+    return <div className="py-16 text-center text-xs text-slate-400">Loading activity…</div>;
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -69,7 +71,7 @@ export const ActivityHistoryPage: React.FC = () => {
             Personal Activity History & Audit Log
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Complete, transparent record of actions performed by Homingo across your personal inbox, calendar, and household utility accounts.
+            Complete, transparent record of actions performed by Homingo across mail, calendar, bills and approvals (from the audit log).
           </p>
         </div>
 

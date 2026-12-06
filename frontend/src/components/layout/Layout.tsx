@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { apiService } from '../../services/api';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
 import { CommandPalette } from '../common/CommandPalette';
@@ -10,6 +11,22 @@ export const Layout: React.FC = () => {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const { profile } = useUser();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  // Keep the sidebar's approvals badge in step with the real queue.
+  useEffect(() => {
+    let cancelled = false;
+    apiService
+      .getApprovals('pending')
+      .then((items) => {
+        if (!cancelled) setPendingCount(items.length);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
 
   // Listen for global Cmd+K or Ctrl+K
   useEffect(() => {
@@ -33,7 +50,7 @@ export const Layout: React.FC = () => {
       <Sidebar
         isOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        pendingApprovalsCount={2}
+        pendingApprovalsCount={pendingCount}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
 
@@ -58,7 +75,7 @@ export const Layout: React.FC = () => {
             <span>— Personal Chief of Staff for {profile.name}</span>
           </div>
           <div className="flex items-center gap-4 text-[11px]">
-            <span>Encrypted Session</span>
+            <span>Every action needs your approval</span>
             <span>•</span>
             <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono text-[10px]">
               ⌘K Command Palette

@@ -17,6 +17,7 @@ import {
   Command,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { initials } from '../../utils/formatters';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
 
@@ -38,7 +39,7 @@ interface NavItem {
 export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   onCloseMobile,
-  pendingApprovalsCount = 2,
+  pendingApprovalsCount = 0,
   onOpenCommandPalette,
 }) => {
   const { isDark, toggleTheme } = useTheme();
@@ -47,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navItems: NavItem[] = [
     { name: 'Command Centre', path: '/', icon: LayoutDashboard },
     { name: 'AI Assistant', path: '/assistant', icon: Sparkles, badge: 'Live', badgeVariant: 'indigo' },
-    { name: 'Email Management', path: '/emails', icon: Mail, badge: '2 Priority' },
+    { name: 'Email Management', path: '/emails', icon: Mail },
     { name: 'Calendar', path: '/calendar', icon: Calendar },
     { name: 'Bills & Refunds', path: '/bills', icon: Receipt },
     {
@@ -220,11 +221,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="flex items-center gap-3 group w-full p-1.5 rounded-xl hover:bg-slate-200/60 dark:hover:bg-slate-800/40 transition-colors"
           >
             <div className="relative">
-              <img
-                src={profile.avatarUrl}
-                alt={profile.name}
-                className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-300 dark:ring-slate-700"
-              />
+              {profile.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-300 dark:ring-slate-700"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700 ring-1 ring-slate-300 dark:bg-indigo-500/20 dark:text-indigo-300 dark:ring-slate-700"
+                >
+                  {initials(profile.name)}
+                </span>
+              )}
               <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
             </div>
             <div className="flex flex-col text-left overflow-hidden">

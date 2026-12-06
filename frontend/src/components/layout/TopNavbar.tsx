@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import {
   Menu,
   Bell,
   Search,
   Sparkles,
-  CheckCircle2,
   AlertTriangle,
   Clock,
   X,
@@ -17,6 +16,9 @@ import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import { useTheme } from '../../context/ThemeContext';
 import { useUser } from '../../context/UserContext';
+import { apiService } from '../../services/api';
+import type { BackendStatus } from '../../types';
+import { formatRelativeTime } from '../../utils/formatters';
 
 interface TopNavbarProps {
   onToggleMobileMenu: () => void;
@@ -30,7 +32,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const location = useLocation();
   const [showNotifications, setShowNotifications] = useState(false);
   const { isDark, toggleTheme } = useTheme();
-  const { currentTimeFormatted, detectedTimezone } = useUser();
+  const { currentTimeFormatted } = useUser();
 
   const getPageTitle = (pathname: string): { title: string; subtitle: string } => {
     switch (pathname) {
@@ -47,22 +49,22 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       case '/emails':
         return {
           title: 'Email Management',
-          subtitle: 'Autonomous personal inbox triage & response drafting',
+          subtitle: 'Important mail and reply drafts — nothing is sent without approval',
         };
       case '/calendar':
         return {
           title: 'Personal Calendar',
-          subtitle: 'Protected transit buffers, appointments & daily agenda',
+          subtitle: 'Meetings, deliveries and clash checks',
         };
       case '/bills':
         return {
           title: 'Bills & Refunds',
-          subtitle: 'Household spend monitoring & autonomous dispute recovery',
+          subtitle: 'Bills due and refunds pending — payments need your approval',
         };
       case '/approvals':
         return {
           title: 'Pending Approvals',
-          subtitle: 'Human-in-the-loop authorization queue for bills & emails',
+          subtitle: 'Payments, replies and bookings waiting for your decision',
         };
       case '/activity':
         return {
@@ -81,32 +83,42 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const { title, subtitle } = getPageTitle(location.pathname);
 
-  const personalNotifications = [
-    {
-      id: 'notif_coned',
-      type: 'warning',
-      title: 'Electricity Bill Due Tomorrow',
-      desc: 'ConEdison bill ($135.20) requires 1-click payment authorization.',
-      time: '1h ago',
-      link: '/approvals',
-    },
-    {
-      id: 'notif_delta',
-      type: 'info',
-      title: 'Delta Refund Follow-up',
-      desc: 'Dispute stalled for 7 days. Homingo prepared escalation note.',
-      time: '3h ago',
-      link: '/bills',
-    },
-    {
-      id: 'notif_doctor',
-      type: 'calendar',
-      title: 'Metro Dental at 4:00 PM',
-      desc: '25-min transit buffer starting at 3:35 PM is protected.',
-      time: 'Today',
-      link: '/calendar',
-    },
-  ];
+  const [personalNotifications, setNotifications] = useState<
+    { id: string; type: 'warning' | 'info' | 'calendar'; title: string; desc: string; time: string; link: string }[]
+  >([]);
+  const [status, setStatus] = useState<BackendStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiService
+      .getDashboardSummary()
+      .then((summary) => {
+        if (!active) return;
+        setNotifications(
+          summary.urgentAlerts.map((a) => ({
+            id: a.id,
+            type: a.actionUrl === '/calendar' ? 'calendar' : a.level === 'info' ? 'info' : 'warning',
+            title: a.title,
+            desc: a.description,
+            time: formatRelativeTime(a.timestamp),
+            link: a.actionUrl ?? '/',
+          }))
+        );
+      })
+      .catch(() => undefined);
+    apiService.getStatus().then((st) => active && setStatus(st)).catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
+
+  const statusLabel = !status
+    ? '…'
+    : status.mode === 'mock'
+    ? 'Mock data'
+    : status.reachable
+    ? 'Backend'
+    : 'Backend offline';
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b px-4 sm:px-6 backdrop-blur-xl transition-colors bg-white/85 border-slate-200/90 dark:bg-[#090d16]/85 dark:border-slate-800/80">
@@ -127,8 +139,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white tracking-tight">
               {title}
             </h1>
-            <Badge variant="indigo" size="sm" className="hidden sm:inline-flex">
-              Live
+            <Badge
+              variant={status?.mode === 'backend' && !status.reachable ? 'critical' : status?.mode === 'backend' ? 'success' : 'neutral'}
+              size="sm"
+              className="hidden sm:inline-flex"
+              title="Where the data comes from"
+            >
+              {statusLabel}
             </Badge>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden md:block">
@@ -178,7 +195,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             aria-label="Notifications"
           >
             <Bell className="w-4 h-4" />
-            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-slate-950" />
+            {personalNotifications.length > 0 && (
+              <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-slate-950" />
+            )}
           </Button>
 
           {/* Notifications Dropdown Panel */}
@@ -187,10 +206,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3">
                 <div className="flex items-center gap-2">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Important Insights
+                    Needs attention
                   </h4>
                   <Badge variant="indigo" size="sm">
-                    3 Active
+                    {personalNotifications.length} active
                   </Badge>
                 </div>
                 <Button
@@ -198,12 +217,16 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   size="icon"
                   className="h-6 w-6 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   onClick={() => setShowNotifications(false)}
+                  aria-label="Close notifications"
                 >
                   <X className="w-3.5 h-3.5" />
                 </Button>
               </div>
 
               <div className="space-y-2">
+                {personalNotifications.length === 0 && (
+                  <p className="text-xs text-slate-400 text-center py-4">All clear. Nothing needs attention.</p>
+                )}
                 {personalNotifications.map((notif) => (
                   <Link
                     key={notif.id}

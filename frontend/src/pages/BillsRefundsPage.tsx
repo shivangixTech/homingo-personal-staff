@@ -1,12 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Receipt,
-  AlertTriangle,
   CreditCard,
   RefreshCw,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
+  Copy,
   ShieldCheck,
   Send,
 } from 'lucide-react';
@@ -15,6 +13,7 @@ import type { BillItem, RefundItem } from '../types';
 import { Card, MetricCard } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
+import { Modal } from '../components/common/Modal';
 import { formatCurrency, formatDate } from '../utils/formatters';
 import { useToast } from '../context/ToastContext';
 
@@ -22,56 +21,111 @@ export const BillsRefundsPage: React.FC = () => {
   const { toast } = useToast();
   const [bills, setBills] = useState<BillItem[]>([]);
   const [refunds, setRefunds] = useState<RefundItem[]>([]);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyBillId, setBusyBillId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ merchant: string; text: string } | null>(null);
 
-  useEffect(() => {
-    async function loadFinancials() {
-      try {
-        const [billsData, refundsData] = await Promise.all([
-          apiService.getBills(),
-          apiService.getRefunds(),
-        ]);
-        setBills(billsData);
-        setRefunds(refundsData);
-      } catch (err) {
-        console.error('Failed to load financials', err);
-      } finally {
-        setLoading(false);
-      }
+  const loadFinancials = useCallback(async () => {
+    try {
+      const [billsData, refundsData] = await Promise.all([
+        apiService.getBills(),
+        apiService.getRefunds(),
+      ]);
+      setBills(billsData);
+      setRefunds(refundsData);
+      setLoadError(null);
+    } catch (err) {
+      console.error('Failed to load financials', err);
+      setLoadError(err instanceof Error ? err.message : 'Could not load bills.');
+    } finally {
+      setLoading(false);
     }
-    loadFinancials();
   }, []);
 
-  const totalUpcomingBills = bills
-    .filter((b) => b.status === 'scheduled')
-    .reduce((sum, b) => sum + b.amount, 0);
+  useEffect(() => {
+    // Load after the effect returns (async), so no setState runs during the effect itself.
+    void Promise.resolve().then(loadFinancials);
+  }, [loadFinancials]);
 
-  const totalRefundsTracked = refunds.reduce((sum, r) => sum + r.claimAmount, 0);
+  const unpaidBills = bills.filter((b) => b.status !== 'paid');
+  const totalUpcomingBills = unpaidBills.reduce((sum, b) => sum + b.amount, 0);
+  const nextBill = [...unpaidBills].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const openRefunds = refunds.filter((r) => r.status !== 'refunded');
+  const totalRefundsTracked = openRefunds.reduce((sum, r) => sum + r.claimAmount, 0);
 
-  const handleEscalateRefund = (refundId: string, merchant: string) => {
-    toast({
-      title: 'Automated Escalation Sent',
-      description: `Follow-up inquiry delivered to ${merchant} dispute resolution team.`,
-      type: 'success',
-    });
+  // Paying never happens here: it only creates a pending approval.
+  const handleRequestPayment = async (bill: BillItem) => {
+    setBusyBillId(bill.id);
+    try {
+      const approval = await apiService.requestBillPayment(bill.id);
+      toast({
+        title: `Payment prepared — ${approval.id}`,
+        description: `${bill.merchant} ${formatCurrency(bill.amount, bill.currency)} is waiting for your approval. Nothing is paid yet.`,
+        type: 'info',
+      });
+      navigate('/approvals');
+    } catch (err) {
+      toast({
+        title: 'Could not prepare payment',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'critical',
+      });
+      loadFinancials();
+    } finally {
+      setBusyBillId(null);
+    }
   };
+
+  const handleDraftFollowUp = async (refund: RefundItem) => {
+    try {
+      const text = await apiService.draftRefundFollowUp(refund.id);
+      setDraft({ merchant: refund.merchant, text });
+    } catch (err) {
+      toast({
+        title: 'Could not draft follow-up',
+        description: err instanceof Error ? err.message : undefined,
+        type: 'critical',
+      });
+    }
+  };
+
+  const copyDraft = async () => {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft.text);
+      toast({ title: 'Draft copied', description: 'Paste it into your message to the seller.', type: 'success' });
+    } catch {
+      toast({ title: 'Copy failed', description: 'Select the text and copy it manually.', type: 'warning' });
+    }
+  };
+
+  if (loading) {
+    return <div className="py-16 text-center text-xs text-slate-400">Loading bills and refunds…</div>;
+  }
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300">
+          {loadError} <button className="underline" onClick={loadFinancials}>Retry</button>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Household Bills & Autonomous Refunds
+            Bills & Refunds
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Homingo audits monthly statements for surprise fees, reminds you of utility deadlines, and tracks merchant refunds.
+            Homingo tracks due dates and pending refunds. It prepares payments, but never pays without your approval.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Badge variant="indigo" size="md" dot>
-            Audited via Bank & Utility Feeds
+            Approval required for every payment
           </Badge>
         </div>
       </div>
@@ -79,24 +133,27 @@ export const BillsRefundsPage: React.FC = () => {
       {/* Top Financial Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <MetricCard
-          label="Upcoming Household Bills"
+          label="Bills due"
           value={formatCurrency(totalUpcomingBills)}
-          subValue="Due in next 10 days"
-          trend={{ direction: 'neutral', text: 'ConEdison due tomorrow' }}
+          subValue={`${unpaidBills.length} unpaid bill${unpaidBills.length === 1 ? '' : 's'}`}
+          trend={{
+            direction: 'neutral',
+            text: nextBill ? `Next: ${nextBill.merchant}, ${formatDate(nextBill.dueDate)}` : 'Nothing due',
+          }}
           icon={<CreditCard className="w-4 h-4 text-indigo-500" />}
         />
         <MetricCard
-          label="Tracked Refunds & Claims"
+          label="Refunds pending"
           value={formatCurrency(totalRefundsTracked)}
-          subValue="3 active claims"
-          trend={{ direction: 'up', text: '$19.50 settled' }}
+          subValue={`${openRefunds.length} open refund${openRefunds.length === 1 ? '' : 's'}`}
+          trend={{ direction: 'neutral', text: 'Follow-up drafts are never sent automatically' }}
           icon={<RefreshCw className="w-4 h-4 text-emerald-500" />}
         />
         <MetricCard
-          label="Rate Audit Protection"
-          value="Normal Rates"
-          subValue="Zero surprise increases"
-          badge={<Badge variant="success" size="sm">Audited</Badge>}
+          label="Payment safety"
+          value="Approval first"
+          subValue="Every payment needs your OK"
+          badge={<Badge variant="success" size="sm">On</Badge>}
           icon={<ShieldCheck className="w-4 h-4 text-emerald-500" />}
         />
       </div>
@@ -109,11 +166,11 @@ export const BillsRefundsPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Receipt className="w-4 h-4 text-indigo-500" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                Upcoming Bills & Subscriptions
+                Bills
               </h3>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-              {bills.length} Monitored Payees
+              {bills.length} bills
             </span>
           </div>
 
@@ -137,7 +194,7 @@ export const BillsRefundsPage: React.FC = () => {
                         }
                         size="sm"
                       >
-                        {bill.status}
+                        {bill.status === 'scheduled' ? 'due' : bill.status}
                       </Badge>
                       {bill.autoPayEnabled ? (
                         <span className="text-[10px] text-slate-400 font-mono">
@@ -145,7 +202,7 @@ export const BillsRefundsPage: React.FC = () => {
                         </span>
                       ) : (
                         <Badge variant="warning" size="sm">
-                          Manual Auth Required
+                          Needs approval
                         </Badge>
                       )}
                     </div>
@@ -163,19 +220,16 @@ export const BillsRefundsPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() =>
-                          toast({
-                            title: 'Payment Queued',
-                            description: `Authorized $135.20 to ${bill.merchant}.`,
-                            type: 'success',
-                          })
-                        }
+                        isLoading={busyBillId === bill.id}
+                        disabled={busyBillId !== null}
+                        onClick={() => handleRequestPayment(bill)}
+                        aria-label={`Prepare payment of ${bill.merchant} for approval`}
                       >
-                        1-Click Pay
+                        Prepare payment
                       </Button>
                     ) : (
                       <span className="text-[11px] text-slate-400 font-mono">
-                        {bill.status === 'paid' ? 'Paid on time' : 'Scheduled auto-debit'}
+                        {bill.status === 'paid' ? 'Paid (simulated)' : 'Auto-debit'}
                       </span>
                     )}
                   </div>
@@ -191,11 +245,11 @@ export const BillsRefundsPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <RefreshCw className="w-4 h-4 text-emerald-500" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                Disputes & Refund Claims
+                Refunds
               </h3>
             </div>
             <Badge variant="indigo" size="sm">
-              Homingo Active
+              Tracked
             </Badge>
           </div>
 
@@ -242,7 +296,7 @@ export const BillsRefundsPage: React.FC = () => {
 
                   <div className="p-2.5 rounded-xl border text-[11px] leading-relaxed bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-950/80 dark:border-slate-800 dark:text-slate-300">
                     <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      Dispute Status:
+                      Status:
                     </span>{' '}
                     {refund.negotiationStep}
                   </div>
@@ -253,10 +307,10 @@ export const BillsRefundsPage: React.FC = () => {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => handleEscalateRefund(refund.id, refund.merchant)}
+                        onClick={() => handleDraftFollowUp(refund)}
                         leftIcon={<Send className="w-3 h-3 text-indigo-500" />}
                       >
-                        Ping Follow-up
+                        Draft follow-up
                       </Button>
                     )}
                   </div>
@@ -266,6 +320,23 @@ export const BillsRefundsPage: React.FC = () => {
           </div>
         </div>
       </div>
+      {draft && (
+        <Modal
+          isOpen
+          onClose={() => setDraft(null)}
+          title={`Follow-up draft for ${draft.merchant}`}
+          description="This draft is not sent. Copy it and send it yourself."
+          footer={
+            <Button variant="primary" size="sm" onClick={copyDraft} leftIcon={<Copy className="w-3.5 h-3.5" />}>
+              Copy draft
+            </Button>
+          }
+        >
+          <p className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+            {draft.text}
+          </p>
+        </Modal>
+      )}
     </div>
   );
 };

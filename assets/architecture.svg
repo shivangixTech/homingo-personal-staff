@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520" role="img" aria-label="Homingo architecture: router, parallel agents, approval gate, audit log">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#818cf8"/>
+    </marker>
+    <style>
+      .box { fill: #111827; stroke: #4f46e5; stroke-width: 2; rx: 14; }
+      .agent { fill: #0f172a; stroke: #6366f1; stroke-width: 1.5; }
+      .gate { fill: #1f1305; stroke: #f59e0b; stroke-width: 2.5; }
+      .audit { fill: #052e1f; stroke: #10b981; stroke-width: 2; }
+      .t { font: 700 16px 'Segoe UI', Helvetica, Arial, sans-serif; fill: #e0e7ff; }
+      .s { font: 500 12px 'Segoe UI', Helvetica, Arial, sans-serif; fill: #a5b4fc; }
+      .flow { fill: none; stroke: #818cf8; stroke-width: 2; stroke-dasharray: 7 7; animation: dash 1.2s linear infinite; }
+      .flow.warn { stroke: #f59e0b; } .flow.ok { stroke: #10b981; }
+      @keyframes dash { to { stroke-dashoffset: -28 } }
+      .blink { animation: blink 1.6s ease-in-out infinite; }
+      @keyframes blink { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+    </style>
+  </defs>
+  <rect width="1100" height="520" rx="20" fill="#0b0f17"/>
+
+  <!-- input -->
+  <rect class="box" x="30" y="215" width="170" height="90" rx="14"/>
+  <text class="t" x="115" y="252" text-anchor="middle">🗣️ User</text>
+  <text class="s" x="115" y="275" text-anchor="middle">React UI · Voice · Hindi/EN</text>
+
+  <!-- router -->
+  <rect class="box" x="250" y="215" width="170" height="90" rx="14"/>
+  <text class="t" x="335" y="252" text-anchor="middle">🧭 Router</text>
+  <text class="s" x="335" y="275" text-anchor="middle">multi-intent · EN/Hinglish/हिंदी</text>
+  <path class="flow" d="M200 260 L248 260" marker-end="url(#arrow)"/>
+
+  <!-- agents -->
+  <g>
+    <rect class="agent" x="480" y="40" width="190" height="56" rx="12"/><text class="t" x="575" y="74" text-anchor="middle">📧 Email agent</text>
+    <rect class="agent" x="480" y="120" width="190" height="56" rx="12"/><text class="t" x="575" y="154" text-anchor="middle">📅 Calendar agent</text>
+    <rect class="agent" x="480" y="200" width="190" height="56" rx="12"/><text class="t" x="575" y="234" text-anchor="middle">💸 Finance agent</text>
+    <rect class="agent" x="480" y="280" width="190" height="56" rx="12"/><text class="t" x="575" y="314" text-anchor="middle">↩️ Refund agent</text>
+    <rect class="agent" x="480" y="360" width="190" height="56" rx="12"/><text class="t" x="575" y="394" text-anchor="middle">📝 Licence agent</text>
+  </g>
+  <text class="s" x="575" y="445" text-anchor="middle">run in parallel (LangGraph fan-out)</text>
+  <g>
+    <path class="flow" d="M420 250 C 450 250, 450 68, 478 68" marker-end="url(#arrow)"/>
+    <path class="flow" d="M420 255 C 450 255, 450 148, 478 148" marker-end="url(#arrow)"/>
+    <path class="flow" d="M420 260 L478 228" marker-end="url(#arrow)"/>
+    <path class="flow" d="M420 265 C 450 265, 450 308, 478 308" marker-end="url(#arrow)"/>
+    <path class="flow" d="M420 270 C 450 270, 450 388, 478 388" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- final + guard -->
+  <rect class="box" x="720" y="190" width="170" height="110" rx="14"/>
+  <text class="t" x="805" y="225" text-anchor="middle">✍️ Final answer</text>
+  <text class="s" x="805" y="248" text-anchor="middle">templates first</text>
+  <text class="s" x="805" y="268" text-anchor="middle">Gemini rewrite only if</text>
+  <text class="s" x="805" y="286" text-anchor="middle">every number survives</text>
+  <g>
+    <path class="flow" d="M670 68 C 700 68, 700 225, 718 225" marker-end="url(#arrow)"/>
+    <path class="flow" d="M670 148 C 695 148, 695 235, 718 235"/>
+    <path class="flow" d="M670 228 L718 245"/>
+    <path class="flow" d="M670 308 C 695 308, 695 255, 718 255"/>
+    <path class="flow" d="M670 388 C 700 388, 700 265, 718 265" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- approval gate -->
+  <rect class="gate" x="720" y="350" width="170" height="100" rx="14"/>
+  <text class="t" x="805" y="385" text-anchor="middle">🛡️ Approval gate</text>
+  <text class="s" x="805" y="407" text-anchor="middle">pay · send · book</text>
+  <text class="s blink" x="805" y="428" text-anchor="middle" style="fill:#fbbf24">⏳ pending → you decide</text>
+  <path class="flow warn" d="M670 228 C 700 228, 700 400, 718 400" marker-end="url(#arrow)"/>
+
+  <!-- audit -->
+  <rect class="audit" x="930" y="250" width="150" height="120" rx="14"/>
+  <text class="t" x="1005" y="290" text-anchor="middle">📜 Audit log</text>
+  <text class="s" x="1005" y="313" text-anchor="middle" style="fill:#6ee7b7">redacted · bounded</text>
+  <text class="s" x="1005" y="333" text-anchor="middle" style="fill:#6ee7b7">read · decided · approved</text>
+  <path class="flow ok" d="M890 245 C 910 245, 910 290, 928 290" marker-end="url(#arrow)"/>
+  <path class="flow ok" d="M890 400 C 910 400, 910 340, 928 340" marker-end="url(#arrow)"/>
+
+  <text class="s" x="550" y="500" text-anchor="middle" style="font-size:13px;fill:#64748b">FastAPI · LangGraph · MemorySaver per user · in-memory store (swap for SQLite/Postgres)</text>
+</svg>

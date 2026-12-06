@@ -5,7 +5,7 @@ Replace speak_text() with gTTS or Sarvam TTS later.
 """
 
 
-def speak_text(text):
+def speak_text(text, language="hi"):
     """Return the text that would be spoken aloud.
 
     No audio file is created by this stub. The frontend can show
@@ -13,6 +13,7 @@ def speak_text(text):
     """
     return {
         "text": text,
+        "language": language,
         "audio_url": None,
         "source": "tts-stub",
         "note": "TTS stub: replace with gTTS or Sarvam TTS for real speech output.",

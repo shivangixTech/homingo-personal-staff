@@ -1,4 +1,8 @@
-"""Sample data for one realistic person.
+"""Seed data for one realistic person.
+
+This file is only the *seed*. At runtime the data lives in
+`backend/database/store.py`, which copies it so that approvals
+(for example paying a bill) can change state without editing this file.
 
 The person is a small shop owner in Bhopal who speaks Hindi.
 No personal name is used anywhere in this file.
@@ -50,6 +54,8 @@ EVENTS = [
         "title": "Meeting with supplier",
         "date": "2026-11-25",
         "time": "11:00",
+        "duration_minutes": 60,
+        "location": "Shop counter",
         "note": "Discuss the monthly stock order.",
     },
     {
@@ -57,6 +63,8 @@ EVENTS = [
         "title": "Delivery at the shop",
         "date": "2026-11-25",
         "time": "16:00",
+        "duration_minutes": 30,
+        "location": "Shop back door",
         "note": "Check the goods against the delivery note.",
     },
     {
@@ -64,6 +72,8 @@ EVENTS = [
         "title": "Call with accountant",
         "date": "2026-11-26",
         "time": "10:00",
+        "duration_minutes": 30,
+        "location": "Phone call",
         "note": "Review this month's bills.",
     },
 ]
@@ -71,6 +81,7 @@ EVENTS = [
 BILLS = [
     {
         "id": "bill-1",
+        "keywords": ["electricity", "electric", "power", "light bill", "bijli", "बिजली"],
         "name": "Electricity bill",
         "amount": 1240,
         "currency": "Rs",
@@ -79,6 +90,7 @@ BILLS = [
     },
     {
         "id": "bill-2",
+        "keywords": ["supplier", "invoice", "stock", "saplayar", "सप्लायर"],
         "name": "Supplier bill",
         "amount": 8500,
         "currency": "Rs",
@@ -87,6 +99,7 @@ BILLS = [
     },
     {
         "id": "bill-3",
+        "keywords": ["internet", "wifi", "wi-fi", "broadband", "इंटरनेट"],
         "name": "Internet bill",
         "amount": 799,
         "currency": "Rs",
@@ -104,6 +117,7 @@ REFUNDS = [
         "status": "pending",
         "days_pending": 7,
         "seller": "online store",
+        "initiated_on": "2026-11-18",
     },
 ]
 

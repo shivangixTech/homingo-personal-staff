@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { UserProfile } from '../types';
+import { MOCK_USER } from '../data/mockData';
 
 interface UserContextType {
   profile: UserProfile;
@@ -10,6 +11,24 @@ interface UserContextType {
   currentDateFormatted: string;
 }
 
+// localStorage can throw (private mode, blocked storage); never let that crash the app.
+const safeStorage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // ignore
+    }
+  },
+};
+
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -19,21 +38,12 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? Intl.DateTimeFormat().resolvedOptions().timeZone
       : 'UTC';
 
-  const defaultProfile: UserProfile = {
-    id: 'usr_current',
-    name: 'Jordan',
-    email: 'jordan@personal.homingo.ai',
-    title: 'Creative Architect & Resident',
-    company: 'Rivera Studio',
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    timezone: detectedTimezone,
-    executiveTone: 'concise',
-    vipContacts: ['clinic@metrohealth.org', 'landlord@skylineapts.com', 'family@rivera.net'],
-  };
+  const defaultProfile: UserProfile = { ...MOCK_USER, timezone: detectedTimezone };
+
 
   const [profile, setProfile] = useState<UserProfile>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('homingo_user_profile');
+      const saved = safeStorage.get('homingo_user_profile_v2');
       if (saved) {
         try {
           return { ...defaultProfile, ...JSON.parse(saved) };
@@ -45,7 +55,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return defaultProfile;
   });
 
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(() => new Date());
 
   // Update clock every 30 seconds
   useEffect(() => {
@@ -56,7 +66,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateProfile = (updated: Partial<UserProfile>) => {
     setProfile((prev) => {
       const next = { ...prev, ...updated };
-      localStorage.setItem('homingo_user_profile', JSON.stringify(next));
+      safeStorage.set('homingo_user_profile_v2', JSON.stringify(next));
       return next;
     });
   };
@@ -94,6 +104,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+// oxlint-disable-next-line react/only-export-components -- hook lives next to its provider
 export const useUser = () => {
   const context = useContext(UserContext);
   if (!context) {

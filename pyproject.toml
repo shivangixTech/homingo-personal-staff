@@ -1,0 +1,19 @@
+[project]
+name = "homingo-personal-staff"
+version = "0.2.0"
+description = "A personal chief of staff for a small shop owner (FastAPI + LangGraph)."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+# B008: FastAPI uses File(...)/Depends(...) in defaults by design.
+ignore = ["B008"]
